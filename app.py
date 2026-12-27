@@ -1561,7 +1561,9 @@ def builder():
     if request.method == "POST":
         from urllib.parse import quote_plus
         q = "&".join(k + "=" + quote_plus(request.form.get(k, "").strip())
-                     for k in ("name", "phone", "city"))
+                     for k in ("name", "phone", "city", "category"))
+        if request.form.get("action") == "download":
+            q += "&download=1"
         return redirect("/demo?" + q)
     return """<!doctype html><html lang="fr"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1569,13 +1571,19 @@ def builder():
     body{font-family:Arial,sans-serif;background:#f0fdfa;margin:0;padding:24px}
     form{max-width:420px;margin:auto;background:#fff;padding:24px;border-radius:18px;box-shadow:0 4px 18px #0001}
     label{font-weight:700;display:block;margin:14px 0 6px}
-    input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:10px;box-sizing:border-box;font-size:16px}
+    input,select{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:10px;box-sizing:border-box;font-size:16px}
     button{width:100%;margin-top:20px;padding:15px;border:0;border-radius:99px;background:#0891b2;color:#fff;font-weight:800;font-size:16px}
     </style></head><body><form method="post"><h2>🦷 Générer un site</h2>
     <label>Nom du cabinet</label><input name="name" required placeholder="Agadir Dental">
     <label>Téléphone / WhatsApp</label><input name="phone" required placeholder="0659511665">
     <label>Ville</label><input name="city" required placeholder="Agadir">
-    <button>Générer le site</button></form></body></html>"""
+    <label>Catégorie</label><select name="category">
+    <option value="dentist">🦷 Dentiste</option>
+    <option value="restaurant">🍽️ Restaurant</option>
+    <option value="cafe">☕ Café</option>
+    <option value="salon">💇 Salon de coiffure</option></select>
+    <button name="action" value="preview">Générer le site</button>
+    <button name="action" value="download" style="background:#0f172a">⬇️ Télécharger index.html</button></form></body></html>"""
 
 @app.route("/demo")
 def demo():
@@ -1586,23 +1594,57 @@ def demo():
     if digits.startswith("0"):
         digits = "212" + digits[1:]
     wa = "https://wa.me/" + digits if digits else "#"
-    services = [
-        ("Implantologie", "Remplacez une dent manquante par un implant fixe, naturel et durable."),
-        ("Blanchiment dentaire", "Retrouvez un sourire éclatant en une seule séance, en toute sécurité."),
-        ("Orthodontie", "Alignez vos dents avec des bagues discrètes ou des gouttières transparentes."),
-        ("Facettes en céramique", "Corrigez la forme et la couleur de vos dents pour un sourire parfait."),
-        ("Prothèses", "Couronnes et bridges sur mesure, confortables et esthétiques."),
-        ("Urgences dentaires", "Douleur ou dent cassée ? Nous vous recevons le jour même."),
-    ]
+    category = request.args.get("category", "dentist")
+    TEMPLATES = {
+        "dentist": {"emoji": "🦷", "color": "#0891b2", "cta": "Prendre rendez-vous",
+            "headline": "Votre sourire, notre priorité à {city}",
+            "intro": "{name} vous accueille dans un cadre moderne et confortable, avec des soins dentaires de qualité pour toute la famille.",
+            "services": [
+                ("Implantologie", "Remplacez une dent manquante par un implant fixe, naturel et durable."),
+                ("Blanchiment dentaire", "Retrouvez un sourire éclatant en une seule séance, en toute sécurité."),
+                ("Orthodontie", "Alignez vos dents avec des bagues discrètes ou des gouttières transparentes."),
+                ("Facettes en céramique", "Corrigez la forme et la couleur de vos dents pour un sourire parfait."),
+                ("Prothèses", "Couronnes et bridges sur mesure, confortables et esthétiques."),
+                ("Urgences dentaires", "Douleur ou dent cassée ? Nous vous recevons le jour même.")]},
+        "restaurant": {"emoji": "🍽️", "color": "#ea580c", "cta": "Réserver une table",
+            "headline": "Une cuisine savoureuse au cœur de {city}",
+            "intro": "{name} vous propose des plats frais et généreux, préparés chaque jour avec des produits du marché.",
+            "services": [
+                ("Menu du jour", "Un plat frais et complet, différent chaque jour, au meilleur prix."),
+                ("Grillades", "Viandes grillées au feu de bois, marinées aux épices marocaines."),
+                ("Plats traditionnels", "Tajines, couscous et pastilla préparés comme à la maison."),
+                ("Livraison", "Commandez par WhatsApp, nous livrons rapidement à {city}.")]},
+        "cafe": {"emoji": "☕", "color": "#92400e", "cta": "Nous contacter",
+            "headline": "Votre pause café préférée à {city}",
+            "intro": "{name} vous accueille chaque jour pour un café de qualité, des jus frais et des pâtisseries maison.",
+            "services": [
+                ("Cafés", "Espresso, cappuccino et café crème préparés par nos baristas."),
+                ("Jus frais", "Orange, avocat et cocktails de fruits pressés à la commande."),
+                ("Petit-déjeuner", "Formules complètes servies toute la matinée."),
+                ("Pâtisseries", "Croissants, msemen et gâteaux maison chaque matin.")]},
+        "salon": {"emoji": "💇", "color": "#db2777", "cta": "Prendre rendez-vous",
+            "headline": "Révélez votre beauté à {city}",
+            "intro": "{name} prend soin de vos cheveux et de votre beauté avec des produits professionnels.",
+            "services": [
+                ("Coupe & brushing", "Une coupe moderne adaptée à votre visage."),
+                ("Coloration", "Balayage, mèches et couleurs tendance sans abîmer vos cheveux."),
+                ("Lissage", "Lissage brésilien et soins kératine pour des cheveux soyeux."),
+                ("Manucure", "Pose de vernis semi-permanent et soins des mains.")]},
+    }
+    tpl = TEMPLATES.get(category, TEMPLATES["dentist"])
+    color = tpl["color"]
+    headline = tpl["headline"].replace("{city}", city)
+    intro = tpl["intro"].replace("{name}", name).replace("{city}", city)
+    services = [(t, d.replace("{city}", city)) for t, d in tpl["services"]]
     cards = "".join(f"<div class='card'><h3>{t}</h3><p>{d}</p></div>" for t, d in services)
-    return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
+    html = f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>{name} - Dentiste à {city}</title>
+    <title>{name} - {city}</title>
     <style>
     body{{margin:0;font-family:Arial,sans-serif;color:#0f172a;background:#f8fafc}}
     header{{background:#fff;padding:16px 5%;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;box-shadow:0 2px 10px #0001}}
-    .logo{{font-size:22px;font-weight:800;color:#0891b2}}
-    .btn{{background:#0891b2;color:#fff;padding:12px 20px;border-radius:99px;text-decoration:none;font-weight:700;display:inline-block}}
+    .logo{{font-size:22px;font-weight:800;color:{color}}}
+    .btn{{background:{color};color:#fff;padding:12px 20px;border-radius:99px;text-decoration:none;font-weight:700;display:inline-block}}
     .wa{{background:#25d366}}
     .hero{{padding:70px 5%;text-align:center;background:linear-gradient(135deg,#ecfeff,#f0fdf4)}}
     .hero h1{{font-size:42px;margin:0 0 14px}}
@@ -1611,26 +1653,30 @@ def demo():
     section{{padding:50px 5%;max-width:1100px;margin:auto}}
     .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}}
     .card{{background:#fff;padding:24px;border-radius:18px;box-shadow:0 4px 18px #0001}}
-    .card h3{{color:#0891b2;margin-top:0}}
+    .card h3{{color:{color};margin-top:0}}
     footer{{background:#0f172a;color:#fff;text-align:center;padding:34px 5%}}
     @media(max-width:640px){{.hero h1{{font-size:30px}}.logo{{font-size:17px}}header .btn{{padding:9px 13px;font-size:14px}}}}
     .float{{position:fixed;right:18px;bottom:18px;background:#25d366;color:#fff;padding:15px 20px;border-radius:99px;text-decoration:none;font-weight:800;box-shadow:0 8px 24px #0003}}
     </style></head><body>
-    <header><div class="logo">🦷 {name}</div><a class="btn" href="{wa}">Prendre rendez-vous</a></header>
+    <header><div class="logo">{tpl['emoji']} {name}</div><a class="btn" href="{wa}">{tpl['cta']}</a></header>
     <div class="hero"><div class="stars">★★★★★</div>
-    <h1>Votre sourire, notre priorité à {city}</h1>
-    <p>{name} vous accueille dans un cadre moderne et confortable, avec des soins dentaires de qualité pour toute la famille.</p>
+    <h1>{headline}</h1>
+    <p>{intro}</p>
     <a class="btn wa" href="{wa}">💬 WhatsApp</a>
     <a class="btn" href="tel:{phone}">📞 {phone}</a></div>
     <section><h2>Nos services</h2><div class="grid">{cards}</div></section>
     <section><h2>Pourquoi nous choisir ?</h2><div class="grid">
-    <div class="card"><h3>⭐ Avis Google</h3><p>Des centaines de patients satisfaits nous font confiance.</p></div>
+    <div class="card"><h3>⭐ Avis Google</h3><p>Des centaines de clients satisfaits nous font confiance.</p></div>
     <div class="card"><h3>🕐 Horaires</h3><p>Lundi - Vendredi : 9h-13h / 15h-19h<br>Samedi : 9h-13h</p></div>
-    <div class="card"><h3>📍 {city}</h3><p>Un cabinet facile d'accès, au cœur de {city}.</p></div>
+    <div class="card"><h3>📍 {city}</h3><p>Un établissement facile d'accès, au cœur de {city}.</p></div>
     </div></section>
     <footer><h2>{name}</h2><p>{city} · {phone}</p><p><small>Maquette de démonstration</small></p></footer>
     <a class="float" href="{wa}">💬 WhatsApp</a>
     </body></html>"""
+    if request.args.get("download"):
+        return send_file(io.BytesIO(html.encode("utf-8")), as_attachment=True,
+                         download_name="index.html", mimetype="text/html")
+    return html
 
 @app.route("/add-lead", methods=["POST"])
 def add_lead():
