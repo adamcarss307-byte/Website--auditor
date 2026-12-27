@@ -1329,9 +1329,10 @@ def dashboard():
             saved[domain_key(r["url"])] = {"website": r["url"], "score": r["score"],
                 "phone": r.get("phone",""), "email": r.get("email",""),
                 "social": r.get("social",""), "booking": r.get("booking",False),
-                "problems": "; ".join(r["problems"]), "name": r.get("name","")}
+                "problems": "; ".join(r["problems"]), "name": r.get("name",""),
+                "city": r.get("city") or request.form.get("city",""), "category": r.get("category") or request.form.get("category","")}
         with open("leads.csv", "w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=["website","score","phone","email","social","booking","problems","name"], extrasaction="ignore")
+            w = csv.DictWriter(f, fieldnames=["website","score","phone","email","social","booking","problems","name","city","category"], extrasaction="ignore")
             w.writeheader()
             for row in sorted(saved.values(), key=lambda x: int(x["score"])):
                 w.writerow(row)
@@ -1349,6 +1350,8 @@ def dashboard():
                         "booking": str(row.get("booking")).lower() == "true",
                         "problems": [p.strip() for p in (row.get("problems") or "").split(";") if p.strip()],
                         "name": row.get("name", ""),
+                        "city": row.get("city", ""),
+                        "category": row.get("category", ""),
                     })
             results.sort(key=lambda x: x["score"])
         except Exception:
@@ -1380,12 +1383,12 @@ def dashboard():
             issue = "votre site n'est pas adapté aux téléphones"
         else:
             issue = "quelques points de votre site peuvent être améliorés pour attirer plus de clients"
-        city = (request.form.get("city","") or "votre ville").split(",")[0].strip()
+        city = (r.get("city") or request.form.get("city","") or "votre ville").split(",")[0].strip()
         activity = {"dentist":"des dentistes","doctor":"des cabinets médicaux",
             "restaurant":"des restaurants","cafe":"des cafés","hotel":"des hôtels",
             "lawyer":"des avocats","salon":"des salons","gym":"des salles de sport",
             "real_estate":"des agences immobilières","car_repair":"des garages"
-            }.get(request.form.get("category",""), "des établissements")
+            }.get(r.get("category") or request.form.get("category",""), "des établissements")
         greeting = f"Bonjour {name}," if r.get("name") else "Bonjour,"
         msg = f"{greeting} je suis développeur web. En cherchant {activity} à {city}, j'ai remarqué que {issue}. Je vous ai préparé un petit audit gratuit, je peux vous l'envoyer ?"
         digits = "".join(ch for ch in (r.get("phone") or "") if ch.isdigit())
