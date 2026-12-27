@@ -834,10 +834,10 @@ HTML_PAGE = """
 
 @app.route("/", methods=["GET"])
 def home():
-    """
-    Displays the homepage.
-    """
+    return redirect("/dashboard")
 
+@app.route("/classic", methods=["GET"])
+def classic():
     return render_template_string(
         HTML_PAGE,
         data=None,
