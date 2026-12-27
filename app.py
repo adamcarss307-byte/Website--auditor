@@ -1466,9 +1466,21 @@ def dashboard():
     <input name="phone" required placeholder="Phone, e.g. 0661234567" style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;margin-bottom:10px">
     <input name="website" placeholder="Website (leave empty if none)" style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;margin-bottom:10px">
     <button style="background:#16a34a">Save Lead</button></form></div>
-    <div class="panel" style="margin-top:16px"><h2>Recent Audits</h2>{rows or 'No scans yet.'}</div>
+    <div class="panel" style="margin-top:16px"><h2>Recent Audits</h2><input id="leadSearch" placeholder="🔎 Search name, phone, city, problem..." style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;margin-bottom:10px"><div id="searchCount"></div>{rows or 'No scans yet.'}</div>
     </main></div>
     <script>document.querySelector('select[name=category]').value="{cat_val}";
+    var searchBox=document.getElementById('leadSearch');
+    if(searchBox){{
+      searchBox.oninput=function(){{
+        var q=searchBox.value.trim().toLowerCase(), shown=0;
+        document.querySelectorAll('.row').forEach(function(row){{
+          var hit=!q || row.textContent.toLowerCase().indexOf(q)>-1;
+          row.style.display=hit?'':'none';
+          if(hit) shown++;
+        }});
+        document.getElementById('searchCount').textContent=q?shown+' result(s)':'';
+      }};
+    }}
     var firstRow=document.querySelector('.row');
     if(firstRow){{
       var fb=document.createElement('button'); fb.type='button';
