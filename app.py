@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 import requests
 from bs4 import BeautifulSoup
-from flask import Flask, render_template_string, request, send_file, redirect
+from flask import Flask, render_template_string, request, send_file, redirect, session
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -32,6 +32,38 @@ from reportlab.platypus import (
 # ------------------------------------------------------------
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-change-me")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
+
+@app.before_request
+def require_login():
+    if request.path.startswith(("/dashboard", "/builder", "/leads", "/add-lead", "/admin")):
+        if not session.get("admin"):
+            return redirect("/login")
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = ""
+    if request.method == "POST":
+        if request.form.get("password") == ADMIN_PASSWORD:
+            session["admin"] = True
+            return redirect("/dashboard")
+        error = "Mot de passe incorrect"
+    return f"""<!doctype html><html><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1"><title>Connexion</title>
+    <style>body{{font-family:sans-serif;background:#eef3fa;display:grid;place-items:center;min-height:100vh;margin:0}}
+    form{{background:#fff;padding:28px;border-radius:16px;width:min(92vw,360px);box-shadow:0 4px 18px #0f172a14}}
+    input{{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;box-sizing:border-box}}
+    button{{width:100%;padding:14px;margin-top:14px;background:#075bd6;color:#fff;border:0;border-radius:10px;font-size:16px;font-weight:bold}}
+    .err{{color:#e11d48}}</style></head><body>
+    <form method="post"><h2>🔐 Espace admin</h2><p class="err">{error}</p>
+    <input type="password" name="password" placeholder="Mot de passe" required>
+    <button>Se connecter</button></form></body></html>"""
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect("/login")
 
 # User-Agent used when requesting websites
 USER_AGENT = (
@@ -1440,7 +1472,7 @@ def dashboard():
     @media(max-width:700px){{.side{{display:none}}.stats{{grid-template-columns:1fr 1fr}}.row{{grid-template-columns:1fr 85px}}}}
     </style></head><body><div class="app">
     <aside class="side"><div class="logo">LeadAudit <span>Pro</span></div>
-    <div class="nav"><a class="active" href="/">▦ Dashboard</a><a href="#find">⌕ Find Businesses</a><a href="#scan">⌂ Audits</a><a href="/leads.pdf">▥ Reports</a><a href="/leads.csv">♟ Leads</a><a href="#add">⚙ Add Lead</a></div></aside>
+    <div class="nav"><a class="active" href="/">▦ Dashboard</a><a href="#find">⌕ Find Businesses</a><a href="#scan">⌂ Audits</a><a href="/leads.pdf">▥ Reports</a><a href="/leads.csv">♟ Leads</a><a href="#add">⚙ Add Lead</a><a href="/builder">🌐 Site Builder</a><a href="/admin">🖼️ Photos</a><a href="/logout">🚪 Logout</a></div></aside>
     <main class="main"><h1>Website Audit Dashboard</h1>
     <p>Scanned {total} businesses · {weak} weak websites found</p>
     <div class="stats">
@@ -1641,6 +1673,11 @@ def demo():
     intro = tpl["intro"].replace("{name}", name).replace("{city}", city)
     services = [(t, d.replace("{city}", city)) for t, d in tpl["services"]]
     cards = "".join(f"<div class='card'><h3>{t}</h3><p>{d}</p></div>" for t, d in services)
+    os.makedirs("static/uploads", exist_ok=True)
+    photos = sorted(f for f in os.listdir("static/uploads") if f.lower().endswith((".jpg",".jpeg",".png",".webp")))
+    gallery = ("<section><h2>Nos photos</h2><div class='grid'>" + "".join(
+        f"<img src='/static/uploads/{p}' style='width:100%;height:220px;object-fit:cover;border-radius:18px'>" for p in photos)
+        + "</div></section>") if photos else ""
     html = f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>{name} - {city}</title>
@@ -1669,7 +1706,7 @@ def demo():
     <a class="btn wa" href="{wa}">💬 WhatsApp</a>
     <a class="btn" href="tel:{phone}">📞 {phone}</a></div>
     <section><h2>Nos services</h2><div class="grid">{cards}</div></section>
-    <section><h2>Pourquoi nous choisir ?</h2><div class="grid">
+    {gallery}<section><h2>Pourquoi nous choisir ?</h2><div class="grid">
     <div class="card"><h3>⭐ Avis Google</h3><p>Des centaines de clients satisfaits nous font confiance.</p></div>
     <div class="card"><h3>🕐 Horaires</h3><p>Lundi - Vendredi : 9h-13h / 15h-19h<br>Samedi : 9h-13h</p></div>
     <div class="card"><h3>📍 {city}</h3><p>Un établissement facile d'accès, au cœur de {city}.</p></div>
@@ -1681,6 +1718,41 @@ def demo():
         return send_file(io.BytesIO(html.encode("utf-8")), as_attachment=True,
                          download_name="index.html", mimetype="text/html")
     return html
+
+
+@app.route("/admin", methods=["GET", "POST"])
+def admin():
+    os.makedirs("static/uploads", exist_ok=True)
+    if request.method == "POST":
+        f = request.files.get("photo")
+        slug = re.sub(r"[^a-z0-9]+", "-", request.form.get("business", "").lower()).strip("-")
+        if f and slug and f.filename.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+            os.makedirs("static/uploads/" + slug, exist_ok=True)
+            f.save("static/uploads/%s/%d.%s" % (slug, int(time.time()), f.filename.rsplit(".", 1)[-1].lower()))
+        return redirect("/admin")
+    items = ""
+    for slug in sorted(os.listdir("static/uploads")):
+        sub = os.path.join("static/uploads", slug)
+        if not os.path.isdir(sub):
+            continue
+        for p in sorted(os.listdir(sub)):
+            items += ("<div><b>" + slug + "</b><img src='/static/uploads/" + slug + "/" + p + "' style='width:100%;height:150px;object-fit:cover;border-radius:12px'>"
+                      "<form method='post' action='/admin/delete/" + slug + "/" + p + "'><button style='background:#e11d48'>Supprimer</button></form></div>")
+    return ("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<style>body{font-family:sans-serif;background:#eef3fa;padding:20px}"
+            ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}"
+            "button{width:100%;padding:12px;margin-top:8px;background:#075bd6;color:#fff;border:0;border-radius:10px;font-weight:bold}</style>"
+            "<h2>Photos du site</h2><p><a href='/dashboard'>Dashboard</a> · <a href='/logout'>Logout</a></p>"
+            "<form method='post' enctype='multipart/form-data'><input name='business' placeholder='Nom du client (ex: Agadirdental)' required style='width:100%;padding:12px;margin-bottom:10px;border:1px solid #cbd5e1;border-radius:10px;box-sizing:border-box'><input type='file' name='photo' accept='image/*' required>"
+            "<button>Ajouter la photo</button></form><div class='grid' style='margin-top:20px'>"
+            + (items or "<p>Aucune photo.</p>") + "</div>")
+
+@app.route("/admin/delete/<slug>/<name>", methods=["POST"])
+def admin_delete(slug, name):
+    path = os.path.join("static/uploads", os.path.basename(slug), os.path.basename(name))
+    if os.path.exists(path):
+        os.remove(path)
+    return redirect("/admin")
 
 @app.route("/add-lead", methods=["POST"])
 def add_lead():
