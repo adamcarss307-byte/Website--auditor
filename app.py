@@ -218,14 +218,14 @@ def run_audit(url):
         "User-Agent": USER_AGENT
     }
 
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             response = requests.get(url, headers=headers, timeout=REQUEST_TIMEOUT, allow_redirects=True)
             break
         except (requests.Timeout, requests.ConnectionError):
-            if attempt == 1:
+            if attempt == 2:
                 raise
-            time.sleep(2)
+            time.sleep(2 * (attempt + 1))
 
     html = response.text
 
@@ -1275,7 +1275,7 @@ def dashboard():
                     msg = "Website unreachable or blocked"
                 return {"url": site, "score": 0, "problems": [msg]}
         from concurrent.futures import ThreadPoolExecutor
-        with ThreadPoolExecutor(max_workers=8) as ex:
+        with ThreadPoolExecutor(max_workers=5) as ex:
             results = list(ex.map(audit_one, sites))
         results.sort(key=lambda x: x["score"])
         try:
