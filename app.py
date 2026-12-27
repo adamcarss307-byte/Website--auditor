@@ -1517,6 +1517,17 @@ def dashboard():
       }};
       firstRow.parentNode.insertBefore(fb,firstRow);
     }}
+    var counter=document.createElement('div');
+    counter.style.cssText='font-weight:bold;margin:8px 0;color:#0f766e';
+    if(firstRow) firstRow.parentNode.insertBefore(counter,firstRow);
+    function updateCounter(){{
+      var today=new Date().toISOString().slice(0,10), totalC=0, todayC=0;
+      for(var i=0;i<localStorage.length;i++){{
+        var k=localStorage.key(i);
+        if(k && k.indexOf('contacted_')===0){{ totalC++; if(localStorage.getItem(k)===today) todayC++; }}
+      }}
+      counter.textContent='📩 Contacted today: '+todayC+' · Total contacted: '+totalC;
+    }}
     document.querySelectorAll('.row').forEach(function(row){{
       var a=row.querySelector('a[href^="tel:"]'); if(!a) return;
       var num=a.href.replace('tel:+','');
@@ -1526,8 +1537,8 @@ def dashboard():
         btn.textContent=done?'✅ Contacted':'Mark contacted';
         row.style.opacity=done?'0.55':'1'; }}
       btn.onclick=function(){{ if(localStorage.getItem('contacted_'+num)) localStorage.removeItem('contacted_'+num);
-        else localStorage.setItem('contacted_'+num,'1'); paint(); }};
-      a.parentNode.appendChild(btn); paint();
+        else localStorage.setItem('contacted_'+num,new Date().toISOString().slice(0,10)); paint(); updateCounter(); }};
+      a.parentNode.appendChild(btn); paint(); updateCounter();
     }});
     </script>
     </body></html>"""
