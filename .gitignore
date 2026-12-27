@@ -1,0 +1,5 @@
+__pycache__/
+leads.csv
+reports/
+*.pdf
+osm_contacts.json
