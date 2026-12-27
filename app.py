@@ -5,6 +5,7 @@
 # ============================================================
 
 import io
+import time
 import csv
 import os
 import re
@@ -217,12 +218,14 @@ def run_audit(url):
         "User-Agent": USER_AGENT
     }
 
-    response = requests.get(
-        url,
-        headers=headers,
-        timeout=REQUEST_TIMEOUT,
-        allow_redirects=True,
-    )
+    for attempt in range(2):
+        try:
+            response = requests.get(url, headers=headers, timeout=REQUEST_TIMEOUT, allow_redirects=True)
+            break
+        except (requests.Timeout, requests.ConnectionError):
+            if attempt == 1:
+                raise
+            time.sleep(2)
 
     html = response.text
 
@@ -419,7 +422,7 @@ def run_audit(url):
     data["mobile"] = 'name="viewport"' in lower
 
     # Calculate score
-    data["score"] = calculate_score(data)
+    technical = calculate_score(data)
 
     # Generate problems
     data["problems"] = create_problems(data)
@@ -431,11 +434,13 @@ def run_audit(url):
         (bool(data["social"]), 10, "No social links found", "Link Instagram / Facebook."),
         (data["mobile"], 15, "Not mobile friendly", "Add responsive mobile design."),
     ]
+    business_earned = 0
     for ok, points, problem, solution in business_checks:
+        if ok:
+            business_earned += points
         if not ok:
-            data["score"] -= points
-            data["problems"].append({"problem": problem, "solution": solution, "priority": "High"})
-    data["score"] = max(data["score"], 0)
+                        data["problems"].append({"problem": problem, "solution": solution, "priority": "High"})
+    data["score"] = round(technical * 0.5 + business_earned / 65 * 50)
 
     return data
 
@@ -1194,7 +1199,8 @@ def find_business_websites(city, category, limit=20):
         host = urlparse(site if "://" in site else "https://" + site).netloc.lower()
         host = host[4:] if host.startswith("www.") else host
         chains = ("accor", "hilton", "marriott", "ibis", "novotel", "sofitel",
-                  "hyatt", "radisson", "sheraton", "kenzi", "mogador", "booking.com")
+                  "hyatt", "radisson", "sheraton", "kenzi", "mogador", "booking.com",
+                  "facebook.com", "instagram.com", "tiktok.com", "youtube.com", "linktr.ee")
         if site and host and host not in seen and not any(c in host for c in chains):
             seen.add(host)
             sites.append(site)
@@ -1512,7 +1518,7 @@ def dashboard():
       var on=false;
       fb.onclick=function(){{ on=!on; fb.textContent=on?'Show all':'🎯 Show leads only';
         document.querySelectorAll('.row').forEach(function(row){{
-          var m=row.textContent.match(/(\d+)\/100/);
+          var m=row.textContent.match(/(\\d+)\\/100/);
           var score=m?parseInt(m[1]):100;
           var contacted=row.style.opacity==='0.55';
           row.style.display=(on && (score>=80 || contacted))?'none':'';
