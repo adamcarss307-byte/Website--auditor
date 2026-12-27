@@ -1406,7 +1406,11 @@ def dashboard():
         is_mobile = digits.startswith("2126") or digits.startswith("2127")
         wa_btn = f'<a href="https://wa.me/{digits}?text={quote(msg)}" target="_blank"><button type="button" style="background:#25d366;padding:9px 14px;font-size:14px">💬 WhatsApp</button></a> ' if is_mobile else ""
         sms_btn = f'<a href="sms:+{digits}?body={quote(msg)}"><button type="button" style="background:#7c3aed;padding:9px 14px;font-size:14px">✉️ SMS</button></a>' if is_mobile else ""
-        wa = (f'<br>{wa_btn}<a href="tel:+{digits}"><button type="button" style="background:#2563eb;padding:9px 14px;font-size:14px">📞 Call</button></a> {sms_btn}') if len(digits) >= 9 and s < 80 else ""
+        cat = r.get("category") or request.form.get("category", "")
+        host = r["url"].split("//")[-1].split("/")[0].replace("www.", "")
+        demo_name = r.get("name") or ("" if host.split(".")[0] in ("facebook", "instagram") else host.split(".")[0].replace("-", " ").title())
+        site_btn = f'<a href="/demo?name={quote(demo_name)}&phone={quote(r.get("phone") or "")}&city={quote(city)}&category={cat}" target="_blank"><button type="button" style="background:#0891b2;padding:9px 14px;font-size:14px">🌐 Site démo</button></a> ' if cat in ("dentist", "restaurant", "cafe", "salon") and demo_name else ""
+        wa = (f'<br>{site_btn}{wa_btn}<a href="tel:+{digits}"><button type="button" style="background:#2563eb;padding:9px 14px;font-size:14px">📞 Call</button></a> {sms_btn}') if len(digits) >= 9 and s < 80 else ""
         contact = f"📞 {r.get('phone') or 'No phone'} · ✉️ {r.get('email') or 'No email'} · {r.get('social') or 'No social'} · {'Booking ✓' if r.get('booking') else 'No booking'}"
         msg_html = f'<div class="msg">{msg}{wa}</div>' if s < 80 else ""
         rows += f"""<div class="row"><div><b>{r.get('name') or r['url']}</b><br><small>{r['url']}</small><br><small>{contact}<br>{', '.join(r['problems']) or 'No major problems'}</small>
