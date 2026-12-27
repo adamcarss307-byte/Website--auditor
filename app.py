@@ -1336,6 +1336,23 @@ def dashboard():
             for row in sorted(saved.values(), key=lambda x: int(x["score"])):
                 w.writerow(row)
 
+    if not results and os.path.exists("leads.csv"):
+        try:
+            with open("leads.csv", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    results.append({
+                        "url": row.get("website", ""),
+                        "score": int(float(row.get("score") or 0)),
+                        "phone": row.get("phone", ""),
+                        "email": row.get("email", ""),
+                        "social": row.get("social", ""),
+                        "booking": str(row.get("booking")).lower() == "true",
+                        "problems": [p.strip() for p in (row.get("problems") or "").split(";") if p.strip()],
+                        "name": row.get("name", ""),
+                    })
+            results.sort(key=lambda x: x["score"])
+        except Exception:
+            pass
     total = len(results)
     weak = sum(1 for r in results if r["score"] < 80)
     avg = round(sum(r["score"] for r in results) / total) if total else 0
