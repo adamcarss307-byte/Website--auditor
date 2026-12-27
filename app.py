@@ -1555,6 +1555,28 @@ def dashboard():
 
 
 
+
+@app.route("/builder", methods=["GET", "POST"])
+def builder():
+    if request.method == "POST":
+        from urllib.parse import quote_plus
+        q = "&".join(k + "=" + quote_plus(request.form.get(k, "").strip())
+                     for k in ("name", "phone", "city"))
+        return redirect("/demo?" + q)
+    return """<!doctype html><html lang="fr"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Website Builder</title><style>
+    body{font-family:Arial,sans-serif;background:#f0fdfa;margin:0;padding:24px}
+    form{max-width:420px;margin:auto;background:#fff;padding:24px;border-radius:18px;box-shadow:0 4px 18px #0001}
+    label{font-weight:700;display:block;margin:14px 0 6px}
+    input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:10px;box-sizing:border-box;font-size:16px}
+    button{width:100%;margin-top:20px;padding:15px;border:0;border-radius:99px;background:#0891b2;color:#fff;font-weight:800;font-size:16px}
+    </style></head><body><form method="post"><h2>🦷 Générer un site</h2>
+    <label>Nom du cabinet</label><input name="name" required placeholder="Agadir Dental">
+    <label>Téléphone / WhatsApp</label><input name="phone" required placeholder="0659511665">
+    <label>Ville</label><input name="city" required placeholder="Agadir">
+    <button>Générer le site</button></form></body></html>"""
+
 @app.route("/demo")
 def demo():
     name = request.args.get("name","Centre Dentaire").strip() or "Centre Dentaire"
@@ -1564,8 +1586,15 @@ def demo():
     if digits.startswith("0"):
         digits = "212" + digits[1:]
     wa = "https://wa.me/" + digits if digits else "#"
-    services = ["Implantologie","Blanchiment dentaire","Orthodontie","Facettes en céramique","Prothèses","Urgences dentaires"]
-    cards = "".join(f"<div class='card'><h3>{s}</h3><p>Des soins modernes, sans douleur, avec un équipement de dernière génération.</p></div>" for s in services)
+    services = [
+        ("Implantologie", "Remplacez une dent manquante par un implant fixe, naturel et durable."),
+        ("Blanchiment dentaire", "Retrouvez un sourire éclatant en une seule séance, en toute sécurité."),
+        ("Orthodontie", "Alignez vos dents avec des bagues discrètes ou des gouttières transparentes."),
+        ("Facettes en céramique", "Corrigez la forme et la couleur de vos dents pour un sourire parfait."),
+        ("Prothèses", "Couronnes et bridges sur mesure, confortables et esthétiques."),
+        ("Urgences dentaires", "Douleur ou dent cassée ? Nous vous recevons le jour même."),
+    ]
+    cards = "".join(f"<div class='card'><h3>{t}</h3><p>{d}</p></div>" for t, d in services)
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>{name} - Dentiste à {city}</title>
