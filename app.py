@@ -1413,7 +1413,7 @@ def dashboard():
     <style>*{{box-sizing:border-box}}body{{margin:0;font-family:sans-serif;background:#eef3fa;color:#0f1c33}}
     .app{{display:flex;min-height:100vh}}.side{{width:205px;background:#071a38;color:#fff;padding:22px 14px;flex:none}}
     .logo{{font-size:22px;font-weight:900;margin-bottom:28px}}.logo span{{color:#38bdf8}}
-    .nav div{{padding:12px;border-radius:10px;margin:6px 0;color:#cbd5e1}}.nav .active{{background:#075bd6;color:#fff;font-weight:bold}}
+    .nav a{{display:block;text-decoration:none;padding:12px;border-radius:10px;margin:6px 0;color:#cbd5e1}}.nav .active{{background:#075bd6;color:#fff;font-weight:bold}}
     .main{{flex:1;padding:22px;max-width:1050px}}
     .stats{{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}}
     .stat,.panel{{background:#fff;border-radius:18px;padding:18px;box-shadow:0 4px 18px #0f172a14}}
@@ -1427,7 +1427,7 @@ def dashboard():
     @media(max-width:700px){{.side{{display:none}}.stats{{grid-template-columns:1fr 1fr}}.row{{grid-template-columns:1fr 85px}}}}
     </style></head><body><div class="app">
     <aside class="side"><div class="logo">LeadAudit <span>Pro</span></div>
-    <div class="nav"><div class="active">▦ Dashboard</div><div>⌕ Find Businesses</div><div>⌂ Audits</div><div>▥ Reports</div><div>♟ Leads</div><div>⚙ Settings</div></div></aside>
+    <div class="nav"><a class="active" href="/">▦ Dashboard</a><a href="#find">⌕ Find Businesses</a><a href="#scan">⌂ Audits</a><a href="/leads.pdf">▥ Reports</a><a href="/leads.csv">♟ Leads</a><a href="#add">⚙ Add Lead</a></div></aside>
     <main class="main"><h1>Website Audit Dashboard</h1>
     <p>Scanned {total} businesses · {weak} weak websites found</p>
     <div class="stats">
@@ -1435,15 +1435,15 @@ def dashboard():
     <div class="stat"><small>Weak Websites</small><b>{weak}</b></div>
     <div class="stat"><small>Avg. Score</small><b>{avg}/100</b></div>
     <div class="stat"><small>New Leads</small><b>{weak}</b></div></div>
-    <div class="panel" style="margin-bottom:16px"><h2>⌕ Find Businesses</h2>
+    <div class="panel" id="find" style="margin-bottom:16px"><h2>⌕ Find Businesses</h2>
     <form method="post"><input type="hidden" name="action" value="find">
     <input name="city" required value="{city_val}" placeholder="City, e.g. Casablanca, Morocco" style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;margin-bottom:10px">
     <select name="category" style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px">
-    <option value="dentist">Dentists</option><option value="doctor">Doctors / Clinics</option>
-    <option value="restaurant">Restaurants</option><option value="cafe">Cafes</option>
-    <option value="hotel">Hotels</option><option value="lawyer">Lawyers</option>
-    <option value="salon">Salons</option><option value="gym">Gyms</option>
-    <option value="real_estate">Real Estate</option><option value="car_repair">Car Repair</option></select>
+    <option value="dentist" {"selected" if cat_val=="dentist" else ""}>Dentists</option><option value="doctor" {"selected" if cat_val=="doctor" else ""}>Doctors / Clinics</option>
+    <option value="restaurant" {"selected" if cat_val=="restaurant" else ""}>Restaurants</option><option value="cafe" {"selected" if cat_val=="cafe" else ""}>Cafes</option>
+    <option value="hotel" {"selected" if cat_val=="hotel" else ""}>Hotels</option><option value="lawyer" {"selected" if cat_val=="lawyer" else ""}>Lawyers</option>
+    <option value="salon" {"selected" if cat_val=="salon" else ""}>Salons</option><option value="gym" {"selected" if cat_val=="gym" else ""}>Gyms</option>
+    <option value="real_estate" {"selected" if cat_val=="real_estate" else ""}>Real Estate</option><option value="car_repair" {"selected" if cat_val=="car_repair" else ""}>Car Repair</option></select>
     <button style="background:#0891b2">Find &amp; Scan Businesses</button>
     <button type="button" style="background:#ea4335" onclick="openMaps()">🗺️ Open in Google Maps</button></form>
     <script>
@@ -1457,10 +1457,10 @@ def dashboard():
     }}
     </script>
     <small>Free OpenStreetMap search · up to 20 websites · may take a minute</small></div>
-    <div class="panel"><h2>+ New Scan</h2>
+    <div class="panel" id="scan"><h2>+ New Scan</h2>
     <form method="post"><textarea name="sites" placeholder="example.com&#10;wikipedia.org&#10;joespizza.com"></textarea>
     <button>Start Scan</button> <a href="/leads.csv"><button type="button" style="background:#16a34a">Download Leads CSV</button></a> <a href="/leads.pdf"><button type="button" style="background:#7c3aed">Download PDF Report</button></a></form></div>
-    <div class="panel" style="margin-top:16px"><h2>➕ Add Lead Manually (from Google Maps)</h2>
+    <div class="panel" id="add" style="margin-top:16px"><h2>➕ Add Lead Manually (from Google Maps)</h2>
     <form method="post" action="/add-lead">
     <input name="name" required placeholder="Business name, e.g. Centre dentaire Okhsane" style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;margin-bottom:10px">
     <input name="phone" required placeholder="Phone, e.g. 0661234567" style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;margin-bottom:10px">
