@@ -1175,7 +1175,7 @@ def find_business_websites(city, category, limit=20):
     }[category]
     headers = {"User-Agent": "LeadAuditPro/1.0"}
     geo = requests.get("https://nominatim.openstreetmap.org/search",
-        params={"q": city, "format": "json", "limit": 1},
+        params={"q": city, "format": "json", "limit": 1, "countrycodes": "ma"},
         headers=headers, timeout=15).json()
     if not geo:
         return []
@@ -1183,7 +1183,7 @@ def find_business_websites(city, category, limit=20):
     parts = []
     for tag in tags:
         for key in ("website", "contact:website"):
-            parts.append(f'nwr[{tag}]["{key}"](around:50000,{lat},{lon});')
+            parts.append(f'nwr[{tag}]["{key}"](around:15000,{lat},{lon});')
     query = "[out:json][timeout:25];(" + "".join(parts) + ");out tags center 50;"
     data = requests.post("https://overpass-api.de/api/interpreter",
         data={"data": query}, headers=headers, timeout=35).json()
@@ -1211,7 +1211,7 @@ def find_business_websites(city, category, limit=20):
                  "cafe":"cafe","hotel":"hotel","lawyer":"avocat","salon":"salon coiffure",
                  "gym":"salle de sport","real_estate":"agence immobiliere","car_repair":"garage automobile"}
         city_short = city.split(",")[0].strip()
-        base = terms.get(category, category) + " " + city_short
+        base = terms.get(category, category) + " " + city_short + " Maroc"
         hrefs_all = []
         for q in [base, base + " cabinet", base + " centre", base + " contact"]:
             if len(sites) + len(hrefs_all) >= limit + 10:
@@ -1228,7 +1228,7 @@ def find_business_websites(city, category, limit=20):
                 href = _uq(_pq(urlparse(href).query).get("uddg",[""])[0])
             host = urlparse(href).netloc.lower()
             bare = host[4:] if host.startswith("www.") else host
-            if host and bare not in seen and not any(s in host for s in skip):
+            if host and bare not in seen and not any(s in host for s in skip) and not bare.endswith((".es",".fr",".be",".ch",".de",".it",".pt",".uk",".us",".ca")):
                 seen.add(bare)
                 sites.append("https://" + host)
             if len(sites) >= limit:
